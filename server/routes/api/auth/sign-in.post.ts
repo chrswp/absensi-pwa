@@ -11,6 +11,10 @@ export default defineHandler(async (event) => {
   const rows = await sql`SELECT id, username, name, role, password_hash FROM local_auth_users WHERE username = ${username} LIMIT 1`;
   const account = rows[0];
   if (!account || !(await verifyPassword(password, String(account.password_hash)))) throw createError({ statusCode: 401, statusMessage: "Username atau password salah." });
+  if (account.role === "Karyawan") {
+    const employees = await sql`SELECT id FROM employees WHERE lower(username) = ${username} AND lower(status) = 'aktif' LIMIT 1`;
+    if (!employees.length) throw createError({ statusCode: 403, statusMessage: "Akun karyawan ini sudah tidak aktif. Hubungi Admin." });
+  }
   const token = await createSession(String(account.id));
   event.res.headers.set("set-cookie", sessionCookie(token));
   event.res.headers.set("cache-control", "no-store");

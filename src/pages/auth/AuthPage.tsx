@@ -30,7 +30,7 @@ export default function AuthPage() {
 
   return <main className="hadir-auth min-h-screen px-4 py-10 sm:py-16">
     <div className="mx-auto mb-8 max-w-md text-center">
-      <div className="mb-3 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700">HADIR-GSI · PEOPLE & PAYROLL</div>
+      <div className="mb-3 text-xs font-extrabold uppercase tracking-[.2em] text-teal-700">GSI ABZEN · PEOPLE & PAYROLL</div>
       <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Akses ruang kerja Anda</h1>
       <p className="mt-2 text-sm text-slate-600">Masuk atau buat akun dengan username untuk mengelola kehadiran dan payroll.</p>
     </div>

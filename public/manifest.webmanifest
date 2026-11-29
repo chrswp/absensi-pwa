@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "Hadir-GSI — Absensi & Payroll",
-  "short_name": "Hadir-GSI",
+  "name": "GSI ABZEN — Absensi & Payroll",
+  "short_name": "GSI ABZEN",
   "description": "Aplikasi absensi, pengajuan, dan ringkasan upah harian.",
   "lang": "id-ID",
   "start_url": "./",

@@ -6,6 +6,10 @@ The app now authenticates usernames locally in Nitro and stores credential and s
 
 Run `migrations/001_username_password_auth.sql` against the same Neon database used by the VPS before deploying the new server build. This creates the local account and session tables; it does not modify employee or attendance data.
 
+For the attendance fulfillment feature, also run `migrations/002_attendance_fulfillment.sql` against that database before deploying. It adds the planned break duration to employee schedules and fields for recording the Admin's early-leave approval. Existing employees receive a 60-minute planned break by default; adjust that value if company policy differs.
+
+For attendance that may continue past midnight, also run `migrations/003_overnight_attendance.sql`. It stores absolute clock timestamps and the employee's daily overtime confirmation so the shift can be closed against its original attendance date.
+
 ## First Admin account
 
 Temporarily add these variables to the VPS systemd environment file:
