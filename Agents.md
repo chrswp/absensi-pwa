@@ -279,6 +279,7 @@ Dicatat di sini agar tidak diulang dan tidak disalahartikan sebagai kondisi proy
 - **`employees.auth_user_id` (UNIQUE)** sisa era Neon Auth: tidak dipakai kode mana pun dan tidak ada di migrasi sebelum `000`. Kandidat untuk di-drop setelah konfirmasi.
 - **`app_users`** ada di database tetapi tidak direferensikan kode mana pun.
 - **Strict mode TypeScript `server/`** masih `false`; menaikkannya adalah pekerjaan terpisah.
+- Perhitungan lembur harus diperiksa dan direvisi, lembur hanya dihitung jika fulfillment sudah terpenuhi. Jika saat absen pulang (clock out) dan belum memenuhi fulfillment jumlah jam kerja maka meskipun karyawan pulang di atas selesai jam kerja normal maka tidak otomatis dihitung lembur. Contohnya jika karyawan absen pulang jam 21:00 tetapi fulfillment belum terpenuhi (misalkan durasi kerja hanya 5 jam), maka karyawan ini tidak dihitung lembur. Jadi lembur baru dihitung jika fulfillment jam kerja terpenuhi dan ada kelebihan jam kerja saat absen pulang (clock out).
 
 **Catatan operasional:** hasil pemeriksaan guard skema di-cache 60 detik per proses. Setelah menambah kolom, tunggu ≤60 detik atau restart server sebelum menyimpulkan migrasi gagal.
 
