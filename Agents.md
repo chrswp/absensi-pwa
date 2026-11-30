@@ -259,6 +259,22 @@ Dicatat di sini agar tidak diulang dan tidak disalahartikan sebagai kondisi proy
 6. **Paparan kredensial.** Saat audit, pesan error driver Neon menampilkan `DATABASE_URL` lengkap termasuk password. Tidak bisa ditarik kembali; rotasi password tercatat sebagai tindak lanjut manual.
 
 
+
+
+### Keputusan produk yang tercatat hari ini
+
+- **Rumus resmi**: gaji pokok sebagai dasar. Upah harian = gaji pokok ÷ 26; lembur per jam = gaji pokok ÷ 173. Total = akumulasi upah harian berdasar hari kerja aktual + lembur berdasar jam + insentif hadir Minggu/hari libur nasional + bonus.
+- **Pembulatan**: tarif dibulatkan untuk ditampilkan, total dihitung dari tarif tidak dibulatkan, selisihnya dijelaskan lewat satu baris "Pembulatan tarif". Baris itu **penjelas** — nilainya sudah termasuk dalam upah harian dan lembur, jadi **tidak** dijumlahkan lagi ke total. Komponen yang di-override tangan Admin tidak menyumbang baris ini.
+- **Aturan koding 11–14** ditambahkan hari ini: cast di batas server (bukan tambal di klien); role hanya dari sesi; jam/tanggal bisnis dibuat PostgreSQL; migrasi mendahului kode.
+
+### Kondisi akhir
+
+Halaman Admin sudah benar dan angka gaji sudah bisa diaudit. Blocker migrasi yang menyebabkan gejala awal selesai hari ini. Yang tersisa adalah tindak lanjut kredensial (manual), uji manual alur absensi, keputusan ruang lingkup Petty Cash, dan pekerjaan performa/UX yang belum mendesak.
+
+
+
+
+
 ### Masih outstanding
 
 **Tindak lanjut manusia (sengaja tidak saya kerjakan):**
@@ -279,17 +295,9 @@ Dicatat di sini agar tidak diulang dan tidak disalahartikan sebagai kondisi proy
 - **`employees.auth_user_id` (UNIQUE)** sisa era Neon Auth: tidak dipakai kode mana pun dan tidak ada di migrasi sebelum `000`. Kandidat untuk di-drop setelah konfirmasi.
 - **`app_users`** ada di database tetapi tidak direferensikan kode mana pun.
 - **Strict mode TypeScript `server/`** masih `false`; menaikkannya adalah pekerjaan terpisah.
-- Perhitungan lembur harus diperiksa dan direvisi, lembur hanya dihitung jika fulfillment sudah terpenuhi. Jika saat absen pulang (clock out) dan belum memenuhi fulfillment jumlah jam kerja maka meskipun karyawan pulang di atas selesai jam kerja normal maka tidak otomatis dihitung lembur. Contohnya jika karyawan absen pulang jam 21:00 tetapi fulfillment belum terpenuhi (misalkan durasi kerja hanya 5 jam), maka karyawan ini tidak dihitung lembur. Jadi lembur baru dihitung jika fulfillment jam kerja terpenuhi dan ada kelebihan jam kerja saat absen pulang (clock out).
+- **Perhitungan Lembur** Perhitungan lembur harus diperiksa dan direvisi, lembur hanya dihitung jika fulfillment sudah terpenuhi. Jika saat absen pulang (clock out) dan belum memenuhi fulfillment jumlah jam kerja maka meskipun karyawan pulang di atas selesai jam kerja normal maka tidak otomatis dihitung lembur. Contohnya jika karyawan absen pulang jam 21:00 tetapi fulfillment belum terpenuhi (misalkan durasi kerja hanya 5 jam), maka karyawan ini tidak dihitung lembur. Jadi lembur baru dihitung jika fulfillment jam kerja terpenuhi dan ada kelebihan jam kerja saat absen pulang (clock out).
+- **Fitur Edit Karyawan** Pada halaman role admin di menu Karyawan perlu disediakan tombol Edit (sekarang baru ada tombol reset sandi dan hapus). Edit karyawan ini akan membawa admin ke halaman form modal yang sama dengan form Tambah Karyawan. Berfungsi untuk setting ulang data karyawan. 
+- **Fitur Reset Sandi** Memastikan kembali bahwa menu ini berfungsi, yaitu melakukan reset ke password default "123456".
+- **Fitur Cetak Lembar Absensi Karyawan** Setiap karyawan bisa mencetak laporan absensi selama satu bulan penuh. Ini diperlukan jika karyawan ingin menyimpan sebagai dokumentasi lembar absensi setiap bulan. Lembar laporan dalam format PDF, berisi data tanggal, absen masuk, absen keluar, fulfillment / durasi jam kerja, jumlah jam lembur, status hari normal / libur.
 
 **Catatan operasional:** hasil pemeriksaan guard skema di-cache 60 detik per proses. Setelah menambah kolom, tunggu ≤60 detik atau restart server sebelum menyimpulkan migrasi gagal.
-
-### Keputusan produk yang tercatat hari ini
-
-- **Rumus resmi**: gaji pokok sebagai dasar. Upah harian = gaji pokok ÷ 26; lembur per jam = gaji pokok ÷ 173. Total = akumulasi upah harian berdasar hari kerja aktual + lembur berdasar jam + insentif hadir Minggu/hari libur nasional + bonus.
-- **Pembulatan**: tarif dibulatkan untuk ditampilkan, total dihitung dari tarif tidak dibulatkan, selisihnya dijelaskan lewat satu baris "Pembulatan tarif". Baris itu **penjelas** — nilainya sudah termasuk dalam upah harian dan lembur, jadi **tidak** dijumlahkan lagi ke total. Komponen yang di-override tangan Admin tidak menyumbang baris ini.
-- **Aturan koding 11–14** ditambahkan hari ini: cast di batas server (bukan tambal di klien); role hanya dari sesi; jam/tanggal bisnis dibuat PostgreSQL; migrasi mendahului kode.
-
-### Kondisi akhir
-
-Halaman Admin sudah benar dan angka gaji sudah bisa diaudit. Blocker migrasi yang menyebabkan gejala awal selesai hari ini. Yang tersisa adalah tindak lanjut kredensial (manual), uji manual alur absensi, keputusan ruang lingkup Petty Cash, dan pekerjaan performa/UX yang belum mendesak.
-
