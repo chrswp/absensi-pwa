@@ -10,6 +10,10 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "start": "node .output/server/index.mjs",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
+    "migrate": "node database/run-migrations.mjs",
+    "migrate:status": "node database/run-migrations.mjs --status",
+    "verify:payroll": "node scripts/verify-payroll.mts",
     "test": "playwright test --config playwright-dyad.config.ts"
   },
   "dependencies": {

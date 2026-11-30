@@ -11,5 +11,5 @@ export default defineHandler(async (event) => {
   if (!url.pathname.startsWith("/api/")) return;
   const session = await getSessionFromCookie(getRequestHeader(event, "cookie") ?? null);
   if (!session?.user) throw createError({ statusCode: 401, statusMessage: "Unauthorized" });
-  event.context.user = session.user;
+  (event.context as { user?: unknown }).user = session.user;
 });

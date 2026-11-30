@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
+import { createError, getRequestHeader } from "nitro/h3";
 import { sql } from "./db";
 
 const scrypt = promisify(scryptCallback);
@@ -29,10 +30,24 @@ export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+let lastSessionGcAt = 0;
+
 export async function createSession(userId: string) {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
   await sql`INSERT INTO local_auth_sessions (token_hash, user_id, expires_at) VALUES (${tokenHash}, ${userId}, NOW() + INTERVAL '14 days')`;
+  // Expired sessions are never read again but are never removed either, so the
+  // table grows without bound. Purge hourly on the write path; a failure here must
+  // not block a login, so it is swallowed.
+  const now = Date.now();
+  if (now - lastSessionGcAt > 60 * 60 * 1000) {
+    lastSessionGcAt = now;
+    try {
+      await sql`DELETE FROM local_auth_sessions WHERE expires_at <= NOW()`;
+    } catch {
+      /* housekeeping only */
+    }
+  }
   return token;
 }
 
@@ -64,4 +79,20 @@ export function safeSecretEquals(provided: string, expected: string) {
   const left = Buffer.from(provided);
   const right = Buffer.from(expected);
   return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/** Minimal event type derived from h3 so server utils need no Nitro codegen. */
+export type ServerEvent = Parameters<typeof getRequestHeader>[0];
+
+/**
+ * The authenticated user for a route, preferring the session the auth middleware
+ * already resolved for /api/* and falling back to the cookie so a route stays safe
+ * even if middleware ordering changes. Typed as AuthUser: `event.context` has no
+ * generated Nitro types outside a build, so an unguarded read is `unknown`.
+ */
+export async function currentUser(event: ServerEvent): Promise<AuthUser> {
+  const contextUser = (event.context as { user?: AuthUser } | undefined)?.user;
+  const user = contextUser ?? (await getSessionFromCookie(getRequestHeader(event, "cookie") ?? null))?.user;
+  if (!user) throw createError({ statusCode: 401, statusMessage: "Silakan masuk kembali." });
+  return user;
 }

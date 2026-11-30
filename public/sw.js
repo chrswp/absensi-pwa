@@ -16,6 +16,11 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const requestUrl = new URL(request.url);
   if (request.method !== "GET" || requestUrl.origin !== self.location.origin || !requestUrl.pathname.startsWith(APP_BASE.pathname)) return;
+  // Never cache API responses. /api/bootstrap returns every employee's salary and
+  // every attendance selfie, and the network-first strategy above would have
+  // written all of that into CacheStorage: readable offline on a shared or lost
+  // phone, and able to serve stale wages after a network blip. Static shell only.
+  if (requestUrl.pathname === "/api" || requestUrl.pathname.includes("/api/")) return;
   event.respondWith(fetch(request).then((response) => {
     if (response.ok) {
       const copy = response.clone();

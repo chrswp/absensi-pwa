@@ -103,31 +103,45 @@ export function createPayrollSlipPdf(input: {
   addBrand(page, "Slip Gaji", `Periode ${periodName(input.month)}`);
   text(page, input.name, 36, 128, 17, true);
   text(page, `${input.role}  |  @${input.username}`, 36, 154, 10);
-  text(page, `Kehadiran selesai: ${input.summary.attendanceDays} hari`, 36, 180, 10);
-  line(page, 36, 207, 559, 207, 0.65);
-  text(page, "KOMPONEN PENGHASILAN", 36, 226, 9, true);
+  const summary = input.summary;
+  text(page, `Kehadiran selesai: ${summary.attendanceDays} hari`, 36, 180, 10);
+  text(page, `Tarif harian ${money(summary.dailyRate)} (gaji pokok / 26)   |   Tarif lembur ${money(summary.hourlyRate)}/jam (gaji pokok / 173)`, 36, 198, 8.5);
+  line(page, 36, 214, 559, 214, 0.65);
+  text(page, "KOMPONEN PENGHASILAN", 36, 232, 9, true);
+  // Each row is printed at the rate a reader can multiply out by hand, and the
+  // residual against the precise calculation is disclosed as its own line, so the
+  // column adds up exactly to TOTAL GAJI while a full month still pays gaji pokok.
   const components: [string, number][] = [
-    ["Upah harian", input.summary.basePay],
-    [`Lembur (${input.summary.overtimeHours.toFixed(1)} jam)`, input.summary.overtimePay],
-    ["Insentif Minggu / hari libur", input.summary.holidayIncentive],
-    ["Bonus", input.summary.bonus],
-    ["Adjustment", input.summary.adjustment],
+    [`Upah harian (${summary.attendanceDays} x ${money(summary.dailyRate)})`, summary.basePayAtShownRate],
+    [`Lembur (${summary.overtimeHours.toFixed(1)} jam x ${money(summary.hourlyRate)})`, summary.overtimePayAtShownRate],
+    ["Insentif Minggu / hari libur", summary.holidayIncentive],
+    ["Bonus", summary.bonus],
+    ["Adjustment", summary.adjustment],
   ];
-  page.content.push("0.91 0.97 0.95 rg 36 570 523 32 re f 0 0 0 rg");
+  if (summary.roundingAdjustment) {
+    components.push([
+      `Pembulatan tarif (${summary.roundingAdjustment > 0 ? "+" : ""}${summary.roundingAdjustment})`,
+      summary.roundingAdjustment,
+    ]);
+  }
+  let cursorY = 262;
   components.forEach(([label, amount], i) => {
-    const y = 260 + i * 34;
-    text(page, label, 38, y, 10, i === 0);
-    text(page, money(amount), 557, y, 10, true, "right");
-    line(page, 36, y + 23, 559, y + 23, 0.9);
+    text(page, label, 38, cursorY, 10, i === 0);
+    text(page, money(amount), 557, cursorY, 10, true, "right");
+    line(page, 36, cursorY + 21, 559, cursorY + 21, 0.9);
+    cursorY += 31;
   });
   if (input.adjustmentNote) {
-    text(page, "Catatan adjustment:", 38, 443, 9, true);
+    text(page, "Catatan adjustment:", 38, cursorY + 10, 9, true);
     const note = clean(input.adjustmentNote).slice(0, 344);
-    for (let i = 0; i < note.length; i += 86) text(page, note.slice(i, i + 86), 38, 460 + Math.floor(i / 86) * 14, 9);
+    for (let i = 0; i < note.length; i += 86) text(page, note.slice(i, i + 86), 38, cursorY + 27 + Math.floor(i / 86) * 14, 9);
   }
+  // Highlight band sitting behind the total row.
+  page.content.push("0.91 0.97 0.95 rg 36 268 523 36 re f 0 0 0 rg");
   line(page, 36, 535, 559, 535, 0.55);
   text(page, "TOTAL GAJI", 38, 557, 11, true);
-  text(page, money(input.summary.total), 557, 553, 18, true, "right");
+  text(page, money(summary.total), 557, 553, 18, true, "right");
+  text(page, "Total adalah jumlah seluruh baris di atas. Pembulatan tarif adalah selisih antara tarif yang dibulatkan dengan perhitungan presisi, dan sudah termasuk dalam total.", 36, 590, 8);
   text(page, "Dokumen ini dibuat otomatis berdasarkan data absensi dan pengaturan payroll.", 36, 790, 8);
   text(page, "GSI ABZEN  |  Dokumen internal karyawan", 36, 808, 8);
   return pdfBlob([page]);

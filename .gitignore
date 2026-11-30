@@ -37,3 +37,13 @@ dist-ssr
 # Playwright test artifacts
 /e2e-tests/fixtures/dyad/
 /e2e-tests/tsconfig.json
+
+# Local credentials and env files. supabase_psswd.txt held a plaintext password
+# and was committed before this rule existed; remove it from history and rotate
+# the credential (see AGENTS.md, Catatan keamanan).
+.env
+.env.*
+!.env.example
+supabase_psswd.txt
+*.pem
+*.key
