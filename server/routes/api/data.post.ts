@@ -107,6 +107,10 @@ const payloadSchema = z.discriminatedUnion("action", [
     options: payrollOptionsSchema,
   }),
   z.object({ action: z.literal("create-employee"), employee: employeeSchema }),
+  z.object({
+    action: z.literal("update-employee"),
+    employee: employeeSchema.extend({ id: z.number().int().positive() }),
+  }),
   z.object({ action: z.literal("delete-employee"), employeeId: z.number().int().positive() }),
 ]);
 
@@ -192,6 +196,25 @@ export default defineHandler(async (event) => {
          JSON.stringify(e.workDays)],
       );
       return { id: rows[0].id };
+    }
+
+    case "update-employee": {
+      if (!isAdmin) throw createError({ statusCode: 403, statusMessage: "Hanya Admin yang dapat mengedit karyawan." });
+      const e = body.employee;
+      const duplicate = await sql`SELECT id FROM employees WHERE lower(username) = ${e.username.toLowerCase()} AND id <> ${e.id} LIMIT 1`;
+      if (duplicate.length) throw createError({ statusCode: 409, statusMessage: "Username sudah digunakan karyawan lain." });
+      const updated = await sql.query(
+        `UPDATE employees SET username = $1, name = $2, phone = $3, email = $4, emergency_phone = $5,
+                bank_name = $6, bank_account = $7, job_title = $8, monthly_salary = $9,
+                holiday_incentive = $10, work_start = $11, work_end = $12,
+                break_minutes = $13, work_days = $14::jsonb
+         WHERE id = $15 RETURNING id::float8 AS id`,
+        [e.username, e.name, e.phone, e.email, e.emergencyPhone, e.bankName, e.bankAccount,
+         e.role, e.monthly, e.holidayIncentive, e.workStart, e.workEnd, e.breakMinutes,
+         JSON.stringify(e.workDays), e.id],
+      );
+      if (!updated.length) throw createError({ statusCode: 404, statusMessage: "Karyawan tidak ditemukan." });
+      return { id: updated[0].id };
     }
 
     case "delete-employee": {

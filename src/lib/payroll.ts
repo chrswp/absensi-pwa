@@ -66,17 +66,54 @@ export function weekdayNameFor(date: string): string {
   return WEEKDAY_NAMES[new Date(`${date}T12:00:00`).getDay()];
 }
 
-export function calculateRecordOvertimeHours(date: string, attendance: PayrollAttendance, scheduledEnd: string): number {
+/**
+ * Overtime is gated by fulfillment, not by the wall-clock clock-out. Company
+ * policy (decided 2026-12-01): an employee who clocks out past the scheduled
+ * end time is NOT automatically on overtime — the worked duration must first
+ * cover the scheduled day. Only the EXCESS of fulfilled duration counts:
+ *
+ *   scheduled = (workEnd - workStart) - breakMinutes
+ *   actual    = (clock_out - clock_in) - breakMinutes
+ *   actual < scheduled - tolerance  -> 0 jam (fulfillment belum terpenuhi)
+ *   actual >= scheduled             -> (actual - scheduled) jam lembur
+ *
+ * This also fixes the late-arrival case the old wall-clock rule paid wrongly:
+ * in 08:00, out 18:00 on a 07:00-17:00 schedule is exactly the scheduled
+ * duration, so it earns 0 overtime (previously 1 hour). The same gate applies
+ * on Sundays / national holidays / days outside workDays — those days still
+ * work their normal scheduled hours first; what distinguishes them is only the
+ * holiday incentive, which is handled separately by the callers.
+ *
+ * Minutes past midnight still require the employee's overtime confirmation
+ * (`overtimeStatus === "approved"`), exactly as before.
+ */
+export function calculateRecordOvertimeHours(date: string, attendance: PayrollAttendance, employee: FulfillmentEmployee): number {
   if (!attendance.in || !attendance.out) return 0;
+  const start = clockToMinutes(employee.workStart);
+  const end = clockToMinutes(employee.workEnd);
+  const breakMinutes = Number(employee.breakMinutes) || 0;
+  if (Number.isNaN(start) || Number.isNaN(end)) return 0;
+  let scheduledMinutes = end - start;
+  if (scheduledMinutes < 0) scheduledMinutes += 24 * 60;
+  scheduledMinutes = Math.max(0, scheduledMinutes - breakMinutes);
+
   const startedAt = attendance.inAt ? Date.parse(attendance.inAt) : timestampForJakarta(date, attendance.in);
   let endedAt = attendance.outAt ? Date.parse(attendance.outAt) : timestampForJakarta(date, attendance.out);
   if (Number.isNaN(startedAt) || Number.isNaN(endedAt)) return 0;
   if (!attendance.outAt && endedAt < startedAt) endedAt += 24 * 60 * 60 * 1000;
-  const scheduledEndAt = timestampForJakarta(date, scheduledEnd);
-  if (Number.isNaN(scheduledEndAt) || endedAt <= scheduledEndAt) return 0;
   const nextMidnight = timestampForJakarta(date, "00:00") + 24 * 60 * 60 * 1000;
   if (endedAt > nextMidnight && attendance.overtimeStatus !== "approved") endedAt = nextMidnight;
-  return Math.max(0, (endedAt - scheduledEndAt) / (60 * 60 * 1000));
+
+  const actualMinutes = Math.max(0, Math.floor((endedAt - startedAt) / 60000) - breakMinutes);
+  // The 5-minute tolerance applies to the GATE only: a shortfall within it
+  // still counts as fulfilled (matching calculateFulfillment), so the gate
+  // opens — but the excess is then paid from the scheduled line, not net of
+  // the tolerance. Cutting the tolerance from the excess would silently dock
+  // up to 5 paid minutes on every qualifying day (the harness caught exactly
+  // this: 1 full hour degrading to 0.9167 h), and would make the total lower
+  // than the payslip the company has already issued.
+  if (actualMinutes < scheduledMinutes - FULFILLMENT_TOLERANCE_MINUTES) return 0;
+  return Math.max(0, (actualMinutes - scheduledMinutes) / 60);
 }
 
 export function calculateFulfillment(
@@ -284,7 +321,7 @@ export function calculateMonthlyPayroll(
       weekday === "Minggu" || !employee.workDays.includes(weekday) || nationalHolidays.includes(date);
     if (isHolidayWork) holidayIncentive += employee.holidayIncentive;
 
-    overtimeHours += calculateRecordOvertimeHours(date, record, employee.workEnd);
+    overtimeHours += calculateRecordOvertimeHours(date, record, employee);
   }
 
   return assembleSummary(employee, { attendanceDays, overtimeHours, holidayIncentive }, options);
@@ -311,7 +348,7 @@ export function calculateDailyEarnings(
     employee,
     {
       attendanceDays: complete ? 1 : 0,
-      overtimeHours: complete ? calculateRecordOvertimeHours(date, record as PayrollAttendance, employee.workEnd) : 0,
+      overtimeHours: complete ? calculateRecordOvertimeHours(date, record as PayrollAttendance, employee) : 0,
       holidayIncentive: complete && isHolidayWork ? employee.holidayIncentive : 0,
     },
     options,

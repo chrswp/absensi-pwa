@@ -61,6 +61,44 @@ check('1 hari x 250.000 = 250.000', oneDayOneHour.basePayAtShownRate, 250_000);
 check('1 jam x 37.572   = 37.572', oneDayOneHour.overtimePayAtShownRate, 37_572);
 check('total 1 hari + 1 jam lembur = 287.572', oneDayOneHour.total, 287_572);
 
+// ---- 2b. Overtime is gated by fulfillment (policy decided 2026-12-01) --------
+console.log('\n  Overtime fulfillment gate (schedule 07:00-17:00, break 60m = 9h scheduled):');
+const scheduleEmp: any = { ...joni, workStart: '07:00', workEnd: '17:00', breakMinutes: 60 };
+const overtimeCase = (inT: string, outT: string, date = '2026-11-02') => calculateDailyEarnings(
+  scheduleEmp,
+  { in: inT, out: outT, inAt: `${date}T${inT}:00+07:00`, outAt: `${date}T${outT}:00+07:00` },
+  date, [],
+).overtimeHours;
+// The user's worked example: clock-out 21:00 but only 5 worked hours (16:00-21:00,
+// minus 1h break). Fulfillment is not met, so NO overtime despite the late clock-out.
+check('pulang 21:00, aktual 4 jam (16:00-21:00) -> 0 lembur', overtimeCase('16:00', '21:00'), 0);
+// 5 worked hours, clock-out 21:00 -> still short of the 9h schedule -> 0 overtime.
+check('pulang 21:00, aktual 5 jam (13:00-21:00 - 60m) -> 0 lembur', overtimeCase('14:00', '21:00'), 0);
+// Late arrival paid wrongly before: in 08:00, out 18:00 is exactly the scheduled
+// duration, so 0 overtime (the old wall-clock rule paid 1 hour).
+check('datang terlambat 08:00, pulang 18:00 -> 0 lembur', overtimeCase('08:00', '18:00'), 0);
+// Normal fulfilled day with 1 excess hour -> 1 hour overtime (no regression).
+check('hari normal 07:00-18:00 -> 1 jam lembur', overtimeCase('07:00', '18:00'), 1);
+// The tolerance opens the gate but is NOT cut from the paid excess: a small
+// excess (clock-out 3 minutes late) is paid in full, exactly as the engine
+// behaved before this fix. Docking it would silently reduce issued payslips.
+check('kelebihan 3 menit (07:00-17:03) -> 3/60 jam lembur', overtimeCase('07:00', '17:03'), 0.05);
+check('kelebihan 8 menit (07:00-17:08) -> 8/60 jam lembur', overtimeCase('07:00', '17:08'), 8 / 60);
+// Sundays / holidays work their normal hours first; only the excess is overtime.
+const sundayCase = calculateDailyEarnings(
+  scheduleEmp,
+  { in: '08:00', out: '17:00', inAt: '2026-11-08T08:00:00+07:00', outAt: '2026-11-08T17:00:00+07:00' },
+  '2026-11-08', [],
+);
+check('Minggu 08:00-17:00 (8 jam < 9 jam) -> 0 lembur', sundayCase.overtimeHours, 0);
+check('Minggu tetap membayar insentif hari libur', sundayCase.holidayIncentive, scheduleEmp.holidayIncentive);
+const sundayLong = calculateDailyEarnings(
+  scheduleEmp,
+  { in: '07:00', out: '20:00', inAt: '2026-11-08T07:00:00+07:00', outAt: '2026-11-08T20:00:00+07:00' },
+  '2026-11-08', [],
+);
+check('Minggu 07:00-20:00 (12 jam) -> 3 jam lembur', sundayLong.overtimeHours, 3);
+
 // ---- 3. Rounding policy reconciles on every slip ------------------------------
 console.log('\n  Rounding policy sweep (live salaries x day counts x overtime):');
 let sweepFailures = 0;
